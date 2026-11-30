@@ -29,7 +29,7 @@ Example:
     print(f"Remaining: {quota.remaining}/{quota.limit}")
 """
 
-__version__ = "1.5.1"
+__version__ = "1.6.0"
 __author__ = "OfSpectrum"
 
 from .client import AsyncOfSpectrum, OfSpectrum
@@ -78,6 +78,7 @@ from .models import (
     Token,
     TokenCreateParams,
     TokenUpdateParams,
+    ImageEncodeResult,
 )
 from .openai import OpenAITTS
 from .resources.audio import StreamEncodePool
@@ -123,6 +124,7 @@ __all__ = [
     "EncodeResult",
     "DecodeMatch",
     "DecodeResult",
+    "ImageEncodeResult",
     "StreamingEncodeResult",
     "Quota",
     "QuotaList",

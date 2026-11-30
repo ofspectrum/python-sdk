@@ -12,8 +12,8 @@ The public SDK repository is:
 https://github.com/ofspectrum/python-sdk
 ```
 
-Customer applications should normally install SDK `1.5.1` with
-`pip install "ofspectrum==1.5.1"`; they should not need the private Neo
+Customer applications should normally install SDK `1.6.0` with
+`pip install "ofspectrum==1.6.0"`; they should not need the private Neo
 monorepo source.
 
 If an agent needs SDK source orientation, use the public SDK repository above. From that repository root, inspect these files first:
@@ -197,7 +197,7 @@ client = OfSpectrum(
 
 `OfSpectrum` also works as a context manager (`with OfSpectrum(...) as client:`) so the underlying HTTP connection is closed cleanly.
 
-An `AsyncOfSpectrum` client is also exported and used with `async with`. It is currently experimental: its resource methods (`client.tokens.list()`, etc.) still execute synchronously and emit a warning when called inside a running event loop. Prefer the synchronous `OfSpectrum` client for production until true async is available.
+An `AsyncOfSpectrum` client is also exported and used with `async with`. It is currently experimental: its resource methods (`client.tokens.list()`, etc.) still execute synchronously and emit a warning when called inside a running event loop. The exception is `client.image`, whose `encode` and `decode` are coroutines (`await client.image.decode(...)`). Prefer the synchronous `OfSpectrum` client for production until true async is available.
 
 Customers must create API keys in the OfSpectrum dashboard. The SDK does not need to create or manage API keys.
 

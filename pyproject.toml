@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ofspectrum"
-version = "1.5.1"
-description = "OfSpectrum Audio Watermarking SDK"
+version = "1.6.0"
+description = "OfSpectrum Audio and Image Watermarking SDK"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
