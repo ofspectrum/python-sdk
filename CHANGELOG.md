@@ -9,6 +9,7 @@
   decode. Inputs are at most 50 MiB and 50 megapixels. Camera photos and
   screenshots can be decoded directly. On `AsyncOfSpectrum` both methods are
   coroutines on the async HTTP client (`AsyncImageResource`).
+  Omit `token_id` to use the same account default as audio encode.
   `ImageEncodeResult.request_id` is the server's ID of the call.
 
 - Leaving `async with AsyncOfSpectrum(...)` no longer fails on Python 3.8 (it

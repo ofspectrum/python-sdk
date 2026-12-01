@@ -14,7 +14,7 @@ from email.message import Message
 
 import httpx
 
-from ..exceptions import raise_for_error
+from ..exceptions import OfSpectrumError, raise_for_error
 from ..models.audio import DecodeResult
 from ..models.image import ImageEncodeResult
 from .base import BaseResource
@@ -71,22 +71,27 @@ def _attachment_name(header: Optional[str]) -> Optional[str]:
     return message.get_filename()
 
 
-def _token(token_id: str) -> str:
+def _encode_form(token_id: Optional[str]) -> Optional[Dict[str, str]]:
+    if token_id is None:
+        return None
     token = str(token_id or "").strip()
     if not token:
-        raise ValueError("token_id is required")
-    return token
+        raise ValueError("token_id must not be blank; omit it to use the account default")
+    return {"token_id": token}
 
 
 def _decode_form(public_key: Optional[int]) -> Optional[Dict[str, str]]:
     return {"public_key": str(public_key)} if public_key is not None else None
 
 
-def _encode_result(response: httpx.Response, token: str, content_type: str) -> ImageEncodeResult:
+def _encode_result(response: httpx.Response, token: Optional[str], content_type: str) -> ImageEncodeResult:
+    used_token = response.headers.get("x-token-id") or token
+    if not used_token:
+        raise OfSpectrumError("Image encoding response is missing the token ID")
     return ImageEncodeResult(
         image_bytes=response.content,
         content_type=response.headers.get("content-type", content_type).split(";")[0].strip(),
-        token_id=response.headers.get("x-token-id") or token,
+        token_id=used_token,
         file_name=_attachment_name(response.headers.get("content-disposition")),
         request_id=response.headers.get("x-request-id"),
     )
@@ -111,7 +116,7 @@ class ImageResource(BaseResource):
         self,
         image: ImageInput,
         *,
-        token_id: str,
+        token_id: Optional[str] = None,
         output_path: Optional[Union[str, Path]] = None,
         timeout: Optional[float] = None,
     ) -> ImageEncodeResult:
@@ -121,7 +126,7 @@ class ImageResource(BaseResource):
         Args:
             image: Image path, bytes or binary file object (JPEG/PNG, at most
                 50 MiB and 50 megapixels, at least 64x64 pixels)
-            token_id: UUID of a token you own
+            token_id: UUID of a token you own. Omit to use the account default.
             output_path: Optional path to write the watermarked image to
             timeout: Optional request timeout in seconds (default 180)
 
@@ -131,18 +136,17 @@ class ImageResource(BaseResource):
             upright).
 
         Example:
-            result = client.image.encode("photo.jpg", token_id=token.id,
-                                         output_path="photo_marked.jpg")
+            result = client.image.encode("photo.jpg", output_path="photo_marked.jpg")
         """
-        token = _token(token_id)
+        form = _encode_form(token_id)
         name, data, content_type = _read_image(image)
         response = self._post(
             "/image/watermark/encode",
-            data={"token_id": token},
+            data=form,
             files={"image": (name, data, content_type)},
             timeout=timeout or DEFAULT_IMAGE_TIMEOUT,
         )
-        result = _encode_result(response, token, content_type)
+        result = _encode_result(response, form["token_id"] if form else None, content_type)
         if output_path is not None:
             result.save(output_path)
         return result
@@ -199,21 +203,21 @@ class AsyncImageResource:
         self,
         image: ImageInput,
         *,
-        token_id: str,
+        token_id: Optional[str] = None,
         output_path: Optional[Union[str, Path]] = None,
         timeout: Optional[float] = None,
     ) -> ImageEncodeResult:
         """Async ``ImageResource.encode``: same arguments and result."""
-        token = _token(token_id)
+        form = _encode_form(token_id)
         name, data, content_type = await _in_thread(_read_image, image)
         response = await self._client._arequest(
             "POST",
             "/image/watermark/encode",
-            data={"token_id": token},
+            data=form,
             files={"image": (name, data, content_type)},
             timeout=timeout or DEFAULT_IMAGE_TIMEOUT,
         )
-        result = _encode_result(response, token, content_type)
+        result = _encode_result(response, form["token_id"] if form else None, content_type)
         if output_path is not None:
             await _in_thread(result.save, output_path)
         return result

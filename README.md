@@ -630,13 +630,13 @@ an hour.
 Embed a token into a JPEG or PNG image and read it back from a copy, a
 screenshot or a camera photo. Images are at most 50 MiB and 50 megapixels and at
 least 64x64 pixels. The watermarked image keeps the input's format and displayed
-size; a photo with an EXIF rotation comes back upright. The same tokens work for
-audio and images. Results identify a token only by its UUID.
+size; a photo with an EXIF rotation comes back upright. The same tokens and
+account default work for audio and images. Results identify a token only by its UUID.
 
 ```python
-# Encode: returns the watermarked image (and optionally writes it to disk).
-result = client.image.encode("photo.jpg", token_id=token.id, output_path="photo_marked.jpg")
-print(result.content_type, len(result.image_bytes))
+# Encode with your account default; pass token_id to override it.
+result = client.image.encode("photo.jpg", output_path="photo_marked.jpg")
+print(result.token_id, result.content_type, len(result.image_bytes))
 
 # Decode a copy, a screenshot or a camera frame. The service finds a tilted or
 # partly framed picture by itself, so frames can be sent as they are.
@@ -667,7 +667,7 @@ async with AsyncOfSpectrum(api_key="your_api_key") as client:
 ```
 
 The REST endpoints are `POST /api/v1/image/watermark/encode` (multipart `image`
-and `token_id`) and `POST /api/v1/image/watermark/decode` (multipart `image`,
+and optional `token_id`) and `POST /api/v1/image/watermark/decode` (multipart `image`,
 optional `public_key`). Encode answers the image bytes with `X-Token-ID`; decode
 answers the same JSON envelope as audio decode. Every response carries
 `X-Request-ID`, the server's ID of that call as shown in usage records, and
