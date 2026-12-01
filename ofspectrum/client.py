@@ -11,7 +11,9 @@ import httpx
 
 from .exceptions import NetworkError, raise_for_error
 from .resources import (
+    AsyncImageResource,
     AudioResource,
+    ImageResource,
     NotebookCommitsResource,
     NotebooksResource,
     QuotasResource,
@@ -97,6 +99,7 @@ class OfSpectrum:
         self.notebooks = NotebooksResource(self)
         self.notebook_commits = NotebookCommitsResource(self)
         self.audio = AudioResource(self)
+        self.image = ImageResource(self)
         self.quotas = QuotasResource(self)
         # self.webhooks = WebhooksResource(self)  # Not yet available
 
@@ -104,7 +107,7 @@ class OfSpectrum:
         """Get default request headers"""
         return {
             "Authorization": f"Bearer {self._api_key}",
-            "User-Agent": "OfSpectrum-Python-SDK/1.5.1",
+            "User-Agent": "OfSpectrum-Python-SDK/1.6.0",
             "Accept": "application/json",
         }
 
@@ -230,13 +233,14 @@ class AsyncOfSpectrum:
         self.notebooks: Optional[NotebooksResource] = None
         self.notebook_commits: Optional[NotebookCommitsResource] = None
         self.audio: Optional[AudioResource] = None
+        self.image: Optional[AsyncImageResource] = None
         self.quotas: Optional[QuotasResource] = None
         # self.webhooks: Optional[WebhooksResource] = None  # Not yet available
 
     def _default_headers(self) -> Dict[str, str]:
         return {
             "Authorization": f"Bearer {self._api_key}",
-            "User-Agent": "OfSpectrum-Python-SDK/1.5.1",
+            "User-Agent": "OfSpectrum-Python-SDK/1.6.0",
             "Accept": "application/json",
         }
 
@@ -253,6 +257,8 @@ class AsyncOfSpectrum:
         self.notebooks = NotebooksResource(self)
         self.notebook_commits = NotebookCommitsResource(self)
         self.audio = AudioResource(self)
+        # image is truly async: its methods are awaited on the AsyncClient.
+        self.image = AsyncImageResource(self)
         self.quotas = QuotasResource(self)
         # self.webhooks = WebhooksResource(self)  # Not yet available
 
@@ -260,9 +266,43 @@ class AsyncOfSpectrum:
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         if self.audio is not None:
-            await asyncio.to_thread(self.audio.close_stream_pools)
+            # run_in_executor, not asyncio.to_thread: the SDK supports Python 3.8.
+            await asyncio.get_running_loop().run_in_executor(
+                None, self.audio.close_stream_pools
+            )
         if self._client:
             await self._client.aclose()
+
+    async def _arequest(
+        self,
+        method: str,
+        path: str,
+        data: Optional[Dict[str, Any]] = None,
+        files: Optional[Dict[str, Any]] = None,
+        timeout: Optional[float] = None,
+    ) -> httpx.Response:
+        """Send one request on the async HTTP client (used by async resources)."""
+        if not self._client:
+            raise RuntimeError("Client not initialized. Use 'async with' context.")
+        request_kwargs: Dict[str, Any] = {
+            "method": method,
+            "url": path if path.startswith("/") else f"/{path}",
+        }
+        if data:
+            request_kwargs["data"] = data
+        if files:
+            request_kwargs["files"] = files
+        if timeout:
+            request_kwargs["timeout"] = timeout
+        try:
+            response = await self._client.request(**request_kwargs)
+        except httpx.TimeoutException as e:
+            raise NetworkError(f"Request timed out: {e}")
+        except httpx.ConnectError as e:
+            raise NetworkError(f"Connection failed: {e}")
+        except httpx.RequestError as e:
+            raise NetworkError(f"Network error: {e}")
+        return _checked_response(response)
 
     def _request(
         self,

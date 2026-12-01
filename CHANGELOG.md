@@ -1,6 +1,29 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 - 2026-11-30
+
+- Image watermarking: `client.image.encode(image, token_id=...)` returns an
+  `ImageEncodeResult` with the watermarked JPEG/PNG (same format and displayed
+  size; EXIF-rotated photos come back upright). `client.image.decode(image,
+  public_key=None)` returns a `DecodeResult` with the same token rules as audio
+  decode. Inputs are at most 50 MiB and 50 megapixels. Camera photos and
+  screenshots can be decoded directly. On `AsyncOfSpectrum` both methods are
+  coroutines on the async HTTP client (`AsyncImageResource`).
+  Omit `token_id` to use the same account default as audio encode.
+  `ImageEncodeResult.request_id` is the server's ID of the call.
+
+- Leaving `async with AsyncOfSpectrum(...)` no longer fails on Python 3.8 (it
+  used `asyncio.to_thread`, which is only available from Python 3.9).
+
+- Token names are limited to 100 characters after trimming. `tokens.create()`
+  and `tokens.update(name=...)` with a longer name fail with a validation error
+  (HTTP 422); nothing is created or charged.
+
+- `notebooks.create(text_content=...)` no longer fails with
+  `NotebookAtomicCommitRequired` (HTTP 409) while immutable notebook writes are
+  enabled. Current servers accept the text in the create request; against an
+  older server the SDK creates the empty notebook, commits the text as its first
+  version, and deletes the empty notebook again if that commit fails.
 
 - Document server-side Token policy for positive input checks: the server may
   reject or continue within the same operation, with at most one encoding charge.

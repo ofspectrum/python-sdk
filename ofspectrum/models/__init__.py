@@ -3,6 +3,7 @@ OfSpectrum SDK Data Models
 """
 
 from .audio import DecodeMatch, DecodeResult, EncodeResult, StreamingEncodeResult
+from .image import ImageEncodeResult
 from .notebook import Notebook, NotebookCreateParams, NotebookMedia
 from .notebook_version import (
     NotebookCommitMedia,
@@ -32,6 +33,7 @@ __all__ = [
     "NotebookCreateParams",
     "EncodeResult",
     "DecodeResult",
+    "ImageEncodeResult",
     "DecodeMatch",
     "StreamingEncodeResult",
     "Quota",

@@ -1,14 +1,14 @@
 # OfSpectrum Python SDK
 
-Official Python SDK for the OfSpectrum audio watermarking API. This guide
-describes the SDK `1.5.1` contract. See the
+Official Python SDK for the OfSpectrum audio and image watermarking API. This guide
+describes the SDK `1.6.0` contract. See the
 [changelog](https://github.com/ofspectrum/python-sdk/blob/main/CHANGELOG.md)
 for release notes and upgrade compatibility details.
 
 ## Installation
 
 ```bash
-pip install "ofspectrum==1.5.1"
+pip install "ofspectrum==1.6.0"
 ```
 
 Or install from source:
@@ -624,6 +624,56 @@ hourly connection max-age rotation (`AUDIO_ENCODE_V2_CONNECTION_MAX_AGE_SECONDS`
 default 3600s) or the 40-minute persistent WebSocket rotation. For a long-lived
 TTS worker, raise max-age (for example 86400) or accept a reconnect about once
 an hour.
+
+## Image Watermarking
+
+Embed a token into a JPEG or PNG image and read it back from a copy, a
+screenshot or a camera photo. Images are at most 50 MiB and 50 megapixels and at
+least 64x64 pixels. The watermarked image keeps the input's format and displayed
+size; a photo with an EXIF rotation comes back upright. The same tokens and
+account default work for audio and images. Results identify a token only by its UUID.
+
+```python
+# Encode with your account default; pass token_id to override it.
+result = client.image.encode("photo.jpg", output_path="photo_marked.jpg")
+print(result.token_id, result.content_type, len(result.image_bytes))
+
+# Decode a copy, a screenshot or a camera frame. The service finds a tilted or
+# partly framed picture by itself, so frames can be sent as they are.
+found = client.image.decode("camera_frame.jpg")
+if found.watermarked:
+    print("Token:", found.token_id)
+else:
+    print("No watermark")
+```
+
+Decode follows the audio visibility rules. A token you do not own is shown only
+when the request carries its `public_key`, and API-key requests always check
+the key (default 258). A hidden or unknown token decodes as
+`watermarked == False`. Each `encode` or `decode` call is one billed call, and
+that includes every camera frame you send. The price is set aside when the call
+starts and charged once the result is ready, when the server records it for
+delivery just before sending the response; a call that fails before that is not
+charged. A connection that drops while the result is being sent can still be
+charged. When the service is at capacity, a call fails with HTTP 503 and
+`Retry-After` before anything is set aside; retry after that delay.
+
+With `AsyncOfSpectrum`, `client.image.encode(...)` and `client.image.decode(...)`
+are coroutines that run on the async HTTP client:
+
+```python
+async with AsyncOfSpectrum(api_key="your_api_key") as client:
+    found = await client.image.decode("camera_frame.jpg")
+```
+
+The REST endpoints are `POST /api/v1/image/watermark/encode` (multipart `image`
+and optional `token_id`) and `POST /api/v1/image/watermark/decode` (multipart `image`,
+optional `public_key`). Encode answers the image bytes with `X-Token-ID`; decode
+answers the same JSON envelope as audio decode. Every response carries
+`X-Request-ID`, the server's ID of that call as shown in usage records, and
+`X-Trace-ID`, which echoes the request's own `X-Trace-ID` or `X-Request-ID`. Both
+endpoints accept browser requests from any origin when they are authenticated
+only by an API key (`Authorization: Bearer <key>`, no cookies).
 
 ## Notebook Management
 
